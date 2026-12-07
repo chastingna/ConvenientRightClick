@@ -1,11 +1,7 @@
-# 本仓库只提供**源码**，不提供构建能力。
+# 仓库包含：五个工程的源码 + 构建脚本 + README + LICENSE。
 #
-# 根目录默认全部忽略，只放行下面这几项：
-#   源码（src/）、README、LICENSE，以及本文件与行尾规则。
-# 构建脚本、解决方案文件、构建属性、发布产物、开发资料一律留在开发机上。
-#
-# 这样做的好处是：以后往根目录放任何新东西（构建脚本、dist、临时文件）
-# 都不会被误提交，不需要再维护一长串忽略规则。
+# 根目录默认全部忽略，只放行下面几项。这样以后往根目录放任何新东西
+# （发布产物、临时文件、开发笔记）都不会被误提交。
 /*
 !/.gitignore
 !/.gitattributes
@@ -13,7 +9,13 @@
 !/README.md
 !/src/
 
-# 源码目录内的构建产物仍然要挡住（本地编译会生成它们）。
+# 构建脚本要进仓库：没有它们，clone 下来的人无法把源码变成可用的软件。
+# （整个目录先挡住，再单独放行这两个文件，避免把别的东西带进去。）
+/src/ConvenientRightClick.Installer/*
+!/src/ConvenientRightClick.Installer/build.bat
+!/src/ConvenientRightClick.Installer/build-hash.ps1
+
+# 源码目录内的构建产物要挡住（本地编译会生成它们）。
 [Bb]in/
 [Oo]bj/
 *.user

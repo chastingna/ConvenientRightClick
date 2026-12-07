@@ -157,8 +157,29 @@ internal sealed class MouseHook : IDisposable
     public static bool IsInjectedEvent(uint flags)                              // 判断事件是否为注入事件 //
         => (flags & NativeMethods.LLMHF_INJECTED) != 0;
 
-    /// <summary>钩子回调：任何分支都必须极快返回，耗时过长会被系统静默摘除。</summary>
+    /// <summary>钩子回调：任何分支都必须极快返回，耗时过长会被系统静默摘除。
+    ///
+    /// 外面这层 try/catch 不是摆设：回调由 user32 经 P/Invoke 调用，托管异常穿过
+    /// P/Invoke 边界会让进程**直接终止**，`DispatcherUnhandledException` 根本收不到 ——
+    /// 表现就是「轮盘用着用着突然退出了」，而 runtime.log 里连一行原因都没有。
+    /// 吞掉异常并放行，是最坏情况下唯一可接受的行为。</summary>
     private IntPtr HookProc(int nCode, IntPtr wParam, IntPtr lParam)             // 钩子回调（必须极快） //
+    {
+        try
+        {
+            return HookProcCore(nCode, wParam, lParam);
+        }
+        catch (Exception ex)
+        {
+            // 只记一条，且不再做任何可能二次抛异常的事。
+            try { DebugLog.Write("钩子回调异常已吞掉：" + ex.GetType().Name + " " + ex.Message); }
+            catch (Exception) { }
+            return NativeMethods.CallNextHookEx(_hook, nCode, wParam, lParam);
+        }
+    }
+
+    /// <summary>钩子回调的主体逻辑。</summary>
+    private IntPtr HookProcCore(int nCode, IntPtr wParam, IntPtr lParam)        // 钩子回调主体 //
     {
         if (nCode != NativeMethods.HC_ACTION)
             return NativeMethods.CallNextHookEx(_hook, nCode, wParam, lParam);

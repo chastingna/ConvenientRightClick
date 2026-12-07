@@ -124,9 +124,16 @@ internal static class ExitLog
             string dir = ConvenientRightClick.Core.ConfigStore.ConfigDirectory;
             System.IO.Directory.CreateDirectory(dir);
             string path = Path.Combine(dir, FileName);
-            Trim(path);
-            File.AppendAllText(path,
-                $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] pid={Environment.ProcessId} {text}{Environment.NewLine}");
+
+            // 必须串行化：钩子回调、托盘事件、Dispatcher、Task.Run 都可能在写这个文件。
+            // 并发 AppendAllText 会抛 IOException（文件被占用），被下面的 catch 吞掉 ——
+            // 而丢掉的正是「退出原因」，那恰恰是本日志存在的唯一目的。
+            lock (Gate)
+            {
+                Trim(path);
+                File.AppendAllText(path,
+                    $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] pid={Environment.ProcessId} {text}{Environment.NewLine}");
+            }
         }
         catch (Exception)
         {

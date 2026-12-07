@@ -11,7 +11,17 @@ public sealed class SegmentConfig
 
     /// <summary>该扇区绑定的动作，默认为空动作。</summary>
     [JsonPropertyName("action")]
-    public ActionConfig Action { get; set; } = ActionConfig.Empty();
+    public ActionConfig Action
+    {
+        // `"action": null` 会让下游每一处 Action.Kind / Action.Clone（含下面 SubMenu
+        // 的懒创建判断）抛 NRE，进而让整份配置被当成损坏、退回出厂默认值。
+        // 存取两端兜住，这个字段就永不为 null。
+        get => _action ??= ActionConfig.Empty();
+        set => _action = value ?? ActionConfig.Empty();
+    }
+
+    /// <summary>动作的存储字段。</summary>
+    private ActionConfig _action = ActionConfig.Empty();
 
     /// <summary>该扇区的视觉覆盖项，null 表示完全跟随全局样式。</summary>
     [JsonPropertyName("visual")]

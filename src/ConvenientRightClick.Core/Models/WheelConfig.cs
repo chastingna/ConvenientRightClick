@@ -50,8 +50,11 @@ public sealed class WheelConfig : INotifyPropertyChanged
     [JsonPropertyName("style")]
     public WheelStyleConfig Style
     {
-        get => _style;
-        set => Set(ref _style, value);
+        // 反序列化时 `"style": null` 会让后面每一处 Style.Normalize / Style.OuterRadius
+        // 都抛 NRE，而 ConfigStore.Load 的 catch 会把整份配置当损坏、退回出厂默认值
+        // —— 用户看到的是「我的设置全没了」。存取两端都兜住，让这个字段永不为 null。
+        get => _style ??= new WheelStyleConfig();
+        set => Set(ref _style, value ?? new WheelStyleConfig());
     }
 
     /// <summary>扇区布局方式：等分或按权重自定义。</summary>
@@ -74,8 +77,9 @@ public sealed class WheelConfig : INotifyPropertyChanged
     [JsonPropertyName("segments")]
     public List<SegmentConfig> Segments
     {
-        get => _segments;
-        set => Set(ref _segments, value);
+        // 同 Style：`"segments": null` 会让 Segments.Count 直接抛 NRE。
+        get => _segments ??= new List<SegmentConfig>();
+        set => Set(ref _segments, value ?? new List<SegmentConfig>());
     }
 
     /// <summary>轮盘布局种类：完整圆环或部分圆弧。</summary>
@@ -341,7 +345,20 @@ public sealed class WheelConfig : INotifyPropertyChanged
     /// **返回是否真的改动过**，调用方据此决定要不要把结果写回磁盘。</summary>
     public bool Normalize()                                               // 收敛全部参数到合法区间 //
     {
-        bool changed = Style.Normalize();
+        // 数组里出现 null 元素（手改文件、旧版本写坏的配置）时，下面每一处
+        // seg.Normalize() / seg.Action 都会抛 NRE，整份配置就被当成损坏了。
+        // 就地补成空扇区，并让调用方把修好的结果写回磁盘 —— 自愈而不是丢弃。
+        bool repaired = false;
+        for (int i = 0; i < Segments.Count; i++)
+        {
+            if (Segments[i] is null)
+            {
+                Segments[i] = new SegmentConfig();
+                repaired = true;
+            }
+        }
+
+        bool changed = Style.Normalize() || repaired;
 
         double oldTrigger = TriggerRadius;
         var oldInner = _selectInnerRadius;

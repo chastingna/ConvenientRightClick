@@ -39,7 +39,7 @@ internal sealed class RuntimeController : IDisposable
         if (MaterialOverride >= 0) _wheel.MaterialOverride = MaterialOverride;
         _wheel.ApplyConfig(_config);
 
-        _hook.ThresholdSquared = _config.TriggerRadius * _config.TriggerRadius;
+        ApplyTriggerRadius();
         _hook.SuppressMoveWhileHeld = _config.SuppressMoveWhileHeld;
         _hook.OnTakeOver = OnTakeOver;
         _hook.OnMoveHeld = OnMoveHeld;
@@ -274,7 +274,7 @@ internal sealed class RuntimeController : IDisposable
             fresh.Style.Normalize();
             _config = fresh;
             _configStamp = ConfigStore.GetStamp();
-            _hook.ThresholdSquared = _config.TriggerRadius * _config.TriggerRadius;
+            ApplyTriggerRadius();
             _hook.SuppressMoveWhileHeld = _config.SuppressMoveWhileHeld;
 
             _wheel.ApplyConfig(_config);
@@ -443,6 +443,16 @@ internal sealed class RuntimeController : IDisposable
             _revealPending = true;
             _wheel.Dispatcher.BeginInvoke(new Action(() =>
             {
+                // 投递到执行之间，手势可能已经结束了（快速「按下 → 拖过阈值 → 松手」）。
+                // 此时若照样 Reveal，轮盘会在松手之后弹出来并且再也收不回去 ——
+                // 钩子已经 _held=false，没有移动回调来更新它。实测到过「轮盘挂在屏幕上不走」。
+                if (!_hook.IsHeld)
+                {
+                    _revealPending = false;
+                    TraceEvent("唤出取消", dx, dy, "投递期间手势已结束");
+                    return;
+                }
+
                 long tNow = Environment.TickCount64;
                 TraceEvent("唤出执行", dx, dy,
                     $"投递到执行延迟={tNow - tReveal}ms 距按下={tNow - _traceGestureStart}ms");
@@ -576,12 +586,75 @@ internal sealed class RuntimeController : IDisposable
         _wheel.UpdatePointer(pt.X, pt.Y);
     }
 
-    /// <summary>隐藏轮盘并复位计时。</summary>
+    /// <summary>隐藏轮盘并复位计时。
+    ///
+    /// **不再按 `_wheelVisible` 提前返回**：那个判断制造过一个真实的时序漏洞 ——
+    /// 「唤出已投递、尚未执行」的那一瞬间 `_wheelVisible` 还是 false，
+    /// 此时松手会让本方法直接返回什么都不做，随后投递的 Reveal 把轮盘显示出来，
+    /// 就再也没人收它（钩子已经 _held=false，没有移动回调）。</summary>
     private void HideWheel()                                                    // 隐藏轮盘 //
     {
-        if (!_wheelVisible) return;
         _wheel.Dismiss();
         _wheelVisible = false;
+    }
+
+    /// <summary>取当前显示缩放（1.0 = 100%）。取不到按 1.0 处理，绝不因此抛异常。
+    ///
+    /// 三个来源按可信度排列：
+    ///   1. **窗口已上屏**：`VisualTreeHelper.GetDpi(_wheel)` 最准（Reveal 之后）；
+    ///   2. **否则按光标所在窗口**：`GetDpiForWindow(WindowFromPoint(光标))`；
+    ///   3. 都取不到才 1.0。
+    ///
+    /// 为什么不能直接用 `VisualTreeHelper.GetDpi`：它对**尚未连接 PresentationSource**
+    /// 的 Visual 恒返回 1.0 而**不抛异常** —— 实测这台机器主屏是 200%，
+    /// 但构造期的这次调用拿到 1.0，于是阈值算成 25² 而不是 50²，修复等于没做。
+    /// 也不能用 `GetDpiForSystem()`：它返回的是「系统 DPI」（本机 96），
+    /// 在 per-monitor 感知的进程里并不代表实际屏幕缩放。</summary>
+    private double DeviceScale()                                                // 取显示缩放 //
+    {
+        try
+        {
+            if (_wheel.IsVisible && System.Windows.PresentationSource.FromVisual(_wheel) is not null)
+            {
+                double scale = System.Windows.Media.VisualTreeHelper.GetDpi(_wheel).PixelsPerDip;
+                if (scale > 0.1) return scale;
+            }
+        }
+        catch (Exception)
+        {
+            // 落到下一种取法。
+        }
+
+        try
+        {
+            if (NativeMethods.GetCursorPos(out NativeMethods.POINT point))
+            {
+                IntPtr hwnd = NativeMethods.WindowFromPoint(point);
+                if (hwnd != IntPtr.Zero)
+                {
+                    uint dpi = NativeMethods.GetDpiForWindow(hwnd);
+                    if (dpi > 0) return dpi / 96.0;
+                }
+            }
+        }
+        catch (Exception)
+        {
+            // 落到默认值。
+        }
+
+        return 1.0;
+    }
+
+    /// <summary>把配置里的触发半径换算成**屏幕物理像素**再平方，交给钩子。
+    ///
+    /// `TriggerRadius` 的单位是 DIP（配置与界面滑块都是），而 `WH_MOUSE_LL`
+    /// 回调拿到的是屏幕物理像素坐标。直接传 DIP² 去比物理像素² 的话，
+    /// 200% 缩放下实际触发行程只有设定值的一半 —— 表现为「高 DPI 机器上右键稍动一下就弹出轮盘」，
+    /// 而区分点击与拖动正是这个参数存在的唯一目的。</summary>
+    private void ApplyTriggerRadius()                                           // 应用触发阈值 //
+    {
+        double pixels = _config.TriggerRadius * DeviceScale();
+        _hook.ThresholdSquared = pixels * pixels;
     }
 
     /// <summary>取得当前光标的屏幕横坐标。</summary>

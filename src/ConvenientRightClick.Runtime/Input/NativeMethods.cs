@@ -183,6 +183,10 @@ internal static class NativeMethods
     [DllImport("user32.dll")]
     internal static extern IntPtr WindowFromPoint(POINT pt);
 
+    /// <summary>取得某个窗口所在显示器的 DPI（96 = 100%，192 = 200%）。Win10 1607+。</summary>
+    [DllImport("user32.dll")]
+    internal static extern uint GetDpiForWindow(IntPtr hwnd);
+
     /// <summary>取得窗口类名。</summary>
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     internal static extern int GetClassNameW(IntPtr hWnd, System.Text.StringBuilder text, int maxCount);

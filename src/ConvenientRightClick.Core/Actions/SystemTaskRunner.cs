@@ -65,19 +65,48 @@ public static class SystemTaskRunner
             ? CopyPathIn(dir)
             : ActionResult.Fail(error);
 
-    /// <summary>把指定路径复制到剪贴板。</summary>
+    /// <summary>把指定路径复制到剪贴板。
+    ///
+    /// **必须切到 STA 线程**：运行时把动作放在 `Task.Run` 里执行（为了不阻塞钩子），
+    /// 而线程池线程是 MTA；WPF 的 `Clipboard` 走 OLE 剪贴板，在 MTA 上调用会直接抛
+    /// `ThreadStateException: 必须先将当前线程设置为单个线程单元(STA)模式`
+    /// —— 实测确认过，所以「复制路径」这个预设以前 100% 失败。
+    ///
+    /// 剪贴板还可能被别的程序临时占用（`CLIPBRD_E_CANT_OPEN`），这是正常现象，
+    /// 所以小步重试几次再报错。</summary>
     public static ActionResult CopyPathIn(string directory)                     // 复制指定路径 //
     {
         if (string.IsNullOrWhiteSpace(directory)) return ActionResult.Fail("无法确定当前路径");
-        try
+
+        string? failure = null;
+        bool done = false;
+
+        var worker = new System.Threading.Thread(() =>
         {
-            System.Windows.Clipboard.SetText(directory);
-            return ActionResult.Ok(directory);
-        }
-        catch (Exception ex)
+            for (int attempt = 0; attempt < 5 && !done; attempt++)
+            {
+                try
+                {
+                    System.Windows.Clipboard.SetText(directory);
+                    done = true;
+                    return;
+                }
+                catch (Exception ex)
+                {
+                    failure = ex.Message;
+                    System.Threading.Thread.Sleep(60);
+                }
+            }
+        });
+        worker.IsBackground = true;
+        worker.SetApartmentState(System.Threading.ApartmentState.STA);
+        worker.Start();
+
+        if (!worker.Join(TimeSpan.FromSeconds(3)))
         {
-            return ActionResult.Fail(ex.Message);
+            return ActionResult.Fail("复制超时：剪贴板可能被其他程序占用");
         }
+        return done ? ActionResult.Ok(directory) : ActionResult.Fail(failure ?? "复制失败");
     }
 
     /// <summary>在手势所在文件夹里新建一个不重名的文件夹。</summary>
