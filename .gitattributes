@@ -1,0 +1,18 @@
+# 统一行尾：源码与文档一律 LF。
+# 不加这条的话，Windows 上 clone 出来的文件会被 autocrlf 改成 CRLF，
+# 导致每次协作都出现「整文件都改了」的假 diff。
+* text=auto eol=lf
+
+# .bat / .cmd 必须是 CRLF —— 这是 cmd.exe 的硬要求，不是风格问题。
+# 实测：LF 行尾的 build.bat 会被 cmd 当成一行一条独立命令执行，
+# 报出 'le' is not recognized 之类的一堆错，脚本完全跑不起来。
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# 明确标成二进制的类型（本仓库里正常不该出现，防止误加）。
+*.png binary
+*.jpg binary
+*.ico binary
+*.dll binary
+*.exe binary
+*.zip binary
