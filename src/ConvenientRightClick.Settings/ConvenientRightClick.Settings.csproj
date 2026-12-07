@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- 设置主界面：轮盘样式 / 轮盘功能区 / 实时预览 -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net6.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <!-- 只带中文语言资源：界面是中文，实测运行时也只加载 zh-Hans。
+         不设的话会把 13 种语言的卫星程序集全部拷进成品（约 15 MB）。 -->
+    <SatelliteResourceLanguages>zh-Hans</SatelliteResourceLanguages>
+    <!-- WFAC010：提示改用 ApplicationHighDpiMode 配置 DPI。本项目**刻意**用 app.manifest 声明
+         PerMonitorV2（多屏不同 DPI 下要按 WindowFromPoint 所在显示器换算），这是 WPF 的既有
+         做法；这条警告是 WPF+WinForms 混用时 WinForms 分析器给出的，与本项目无关。 -->
+    <NoWarn>$(NoWarn);WFAC010</NoWarn>
+    <!-- 只为「数据目录 → 更改…」的文件夹选择框引入 WinForms（运行时已在用同一套） -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <LangVersion>10.0</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>ConvenientRightClick.Settings</RootNamespace>
+    <AssemblyName>ConvenientRightClick.Settings</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 引入 WinForms 会顺带把 System.Windows.Forms / System.Drawing 加进隐式 using，
+         于是 Point、MouseEventArgs、DragEventArgs、Application 全部与 WPF 的同名类型冲突。
+         这里只保留程序集引用，把这两个隐式 using 去掉。 -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ConvenientRightClick.Core\ConvenientRightClick.Core.csproj" />
+    <ProjectReference Include="..\ConvenientRightClick.Contracts\ConvenientRightClick.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>

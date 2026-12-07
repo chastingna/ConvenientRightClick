@@ -1,0 +1,9 @@
+<Application x:Class="ConvenientRightClick.Settings.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             StartupUri="Views/MainWindow.xaml">
+    <Application.Resources>
+        <!-- 全局暗色基调，避免高 DPI 下白色边框突兀 -->
+        <SolidColorBrush x:Key="AppBackground" Color="#1B1D23" />
+    </Application.Resources>
+</Application>

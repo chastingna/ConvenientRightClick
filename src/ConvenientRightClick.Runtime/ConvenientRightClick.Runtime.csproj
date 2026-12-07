@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- 常驻运行时：全局鼠标钩子、手势状态机、轮盘窗口、托盘图标 -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net6.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <!-- 只带中文语言资源：界面是中文，实测运行时也只加载 zh-Hans。
+         不设的话会把 13 种语言的卫星程序集全部拷进成品（约 15 MB）。 -->
+    <SatelliteResourceLanguages>zh-Hans</SatelliteResourceLanguages>
+    <!-- WFAC010：提示改用 ApplicationHighDpiMode 配置 DPI。本项目**刻意**用 app.manifest 声明
+         PerMonitorV2（多屏不同 DPI 下要按 WindowFromPoint 所在显示器换算），这是 WPF 的既有
+         做法；这条警告是 WPF+WinForms 混用时 WinForms 分析器给出的，与本项目无关。 -->
+    <NoWarn>$(NoWarn);WFAC010</NoWarn>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <LangVersion>10.0</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>ConvenientRightClick.Runtime</RootNamespace>
+    <AssemblyName>ConvenientRightClick.Runtime</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <StartupObject>ConvenientRightClick.Runtime.Program</StartupObject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ConvenientRightClick.Core\ConvenientRightClick.Core.csproj" />
+    <ProjectReference Include="..\ConvenientRightClick.Contracts\ConvenientRightClick.Contracts.csproj" />
+  </ItemGroup>
+
+  <!-- 开发期离线渲染比对工具需要复用运行时的绘制入口（WheelSurface）。
+       仅开放给调试工程，不改变生产程序集的对外可见性。 -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="PaintShot" /><InternalsVisibleTo Include="CornerZoom2" /><InternalsVisibleTo Include="ConfigShot" /><InternalsVisibleTo Include="OpacityCheck" />
+  </ItemGroup>
+
+</Project>

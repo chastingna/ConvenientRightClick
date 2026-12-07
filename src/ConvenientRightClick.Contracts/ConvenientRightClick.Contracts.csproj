@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- IPC 契约层：仅定义消息模型，无任何 UI 与平台依赖 -->
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <LangVersion>10.0</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>ConvenientRightClick.Contracts</RootNamespace>
+    <AssemblyName>ConvenientRightClick.Contracts</AssemblyName>
+  </PropertyGroup>
+
+</Project>

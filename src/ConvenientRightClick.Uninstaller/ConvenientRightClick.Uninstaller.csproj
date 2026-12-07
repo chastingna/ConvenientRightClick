@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- 卸载器：把本程序在主机上的痕迹全部删除。
+       单独成 exe 而不是并进设置程序：卸载器必须能在"程序已经被删掉一半"的情况下独立运行，
+       而且它要用 requireAdministrator（删 HKLM 需要管理员）。 -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net6.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <!-- 只带中文语言资源：界面是中文，实测运行时也只加载 zh-Hans。
+         不设的话会把 13 种语言的卫星程序集全部拷进成品（约 15 MB）。 -->
+    <SatelliteResourceLanguages>zh-Hans</SatelliteResourceLanguages>
+    <Nullable>enable</Nullable>
+    <LangVersion>10.0</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>ConvenientRightClick.Uninstaller</RootNamespace>
+    <AssemblyName>ConvenientRightClick.Uninstaller</AssemblyName>
+    <!-- 正式发布必须带 requireAdministrator（删 HKLM 需要）。
+         但自动化测试要跑几十次卸载器，带清单就每次弹一次 UAC ——
+         所以留一个显式开关：`-p:SkipAdminManifest=true` 时不嵌清单。
+         注意用空值覆盖（`-p:ApplicationManifest=`）实测**不生效**，清单照样嵌进去。 -->
+    <ApplicationManifest Condition="'$(SkipAdminManifest)' != 'true'">app.manifest</ApplicationManifest>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ConvenientRightClick.Core\ConvenientRightClick.Core.csproj" />
+    <ProjectReference Include="..\ConvenientRightClick.Contracts\ConvenientRightClick.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>

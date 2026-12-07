@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- 核心层：配置模型、几何计算、渲染、动作执行；无 WPF 窗口依赖，设置程序与运行时共用 -->
+  <PropertyGroup>
+    <TargetFramework>net6.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <LangVersion>10.0</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>ConvenientRightClick.Core</RootNamespace>
+    <AssemblyName>ConvenientRightClick.Core</AssemblyName>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 共享 IPC 客户端需要契约层定义的消息模型 -->
+    <ProjectReference Include="..\ConvenientRightClick.Contracts\ConvenientRightClick.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>
